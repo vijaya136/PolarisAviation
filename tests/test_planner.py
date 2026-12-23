@@ -249,3 +249,18 @@ def test_empty_timetable_is_complete():
     assert result["plans"] == [
         {"snapshot": "base", "selected": [], "uncovered": [], "status": "COMPLETE"}
     ]
+
+def test_my_example_changes_best_plan_after_delay():
+    with open("examples/my_example.json") as input_file:
+        result = plan_all_snapshots(json.load(input_file))
+
+    base_plan, delayed_plan = result["plans"]
+
+    assert set(base_plan["selected"]) == {"D301", "D302"}
+    assert base_plan["uncovered"] == []
+    assert base_plan["status"] == "COMPLETE"
+
+    assert delayed_plan["snapshot"] == "delay-FL303"
+    assert set(delayed_plan["selected"]) == {"D302", "D303"}
+    assert delayed_plan["uncovered"] == ["FL303"]
+    assert delayed_plan["status"] == "PARTIAL"

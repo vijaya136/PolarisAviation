@@ -1,0 +1,19 @@
+{
+  "legs": [
+    {"id": "FL301", "origin": "Hyderabad", "destination": "Bengaluru", "depart": 100, "arrive": 120},
+    {"id": "FL302", "origin": "Bengaluru", "destination": "Chennai", "depart": 135, "arrive": 155},
+    {"id": "FL303", "origin": "Chennai", "destination": "Kochi", "depart": 170, "arrive": 190},
+    {"id": "FL304", "origin": "Hyderabad", "destination": "Bengaluru", "depart": 105, "arrive": 125},
+    {"id": "FL305", "origin": "Bengaluru", "destination": "Chennai", "depart": 140, "arrive": 160},
+    {"id": "FL306", "origin": "Chennai", "destination": "Kochi", "depart": 175, "arrive": 195}
+  ],
+  "proposals": {
+    "D301": ["FL301", "FL302", "FL303"],
+    "D302": ["FL304", "FL305", "FL306"],
+    "D303": ["FL301", "FL302"],
+    "D304": ["FL305", "FL306"]
+  },
+  "updates": [
+    {"name": "delay-FL303", "leg": "FL303", "depart": 170, "arrive": 195}
+  ]
+}
