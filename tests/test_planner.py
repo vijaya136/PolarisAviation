@@ -1,6 +1,8 @@
 from planner.duty import Leg, is_duty_legal, calculate_total_waiting_minutes
-from planner.duty import Leg, is_duty_legal, calculate_total_waiting_minutes
 from planner.search import find_legal_duties, choose_best_duties
+import pytest
+from dataclasses import replace
+from planner.validator import validate_plan
 
 def test_gap_of_exactly_15_is_legal():
     first = Leg("A", "X", "Y", 0, 20)
@@ -120,3 +122,85 @@ def test_less_waiting_wins_when_coverage_and_crews_are_equal():
 def test_no_legs_gives_empty_plan():
     assert choose_best_duties(find_legal_duties({}, {})) == []
 
+
+@pytest.fixture
+def example_legs_by_id():
+    return {leg.id: leg for leg in [
+        Leg("L1", "A", "B", 0, 20),
+        Leg("L2", "B", "C", 35, 55),
+        Leg("L3", "C", "D", 70, 90),
+        Leg("L4", "X", "Y", 8, 30),
+        Leg("L5", "Y", "Z", 45, 65),
+    ]}
+
+
+@pytest.fixture
+def example_proposals():
+    return {
+        "P1": ["L1", "L2", "L3"],
+        "P2": ["L1", "L2"],
+        "P3": ["L2", "L3"],
+        "P4": ["L4", "L5"],
+    }
+
+
+def test_validator_accepts_correct_base_plan(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P1", "P4"], "uncovered": [], "status": "COMPLETE"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) == []
+
+
+def test_validator_accepts_legal_plan_even_if_not_best(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P4"], "uncovered": ["L1", "L2", "L3"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) == []
+
+
+def test_validator_rejects_plan_made_invalid_by_update(example_legs_by_id, example_proposals):
+    delayed_legs_by_id = dict(example_legs_by_id)
+    delayed_legs_by_id["L3"] = replace(example_legs_by_id["L3"], arrive=95)
+    plan = {"snapshot": "delay-L3", "selected": ["P1", "P4"], "uncovered": [], "status": "COMPLETE"}
+    assert validate_plan(plan, "delay-L3", delayed_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_wrong_snapshot_label(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "oops", "selected": ["P1", "P4"], "uncovered": [], "status": "COMPLETE"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_unknown_duty(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P9"], "uncovered": ["L1", "L2", "L3", "L4", "L5"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_three_duties(example_legs_by_id):
+    proposals = {"A": ["L1"], "B": ["L2"], "C": ["L3"]}
+    plan = {"snapshot": "base", "selected": ["A", "B", "C"], "uncovered": ["L4", "L5"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, proposals) != []
+
+
+def test_validator_rejects_leg_flown_twice(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P2", "P3"], "uncovered": ["L4", "L5"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_repeated_duty(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P4", "P4"], "uncovered": ["L1", "L2", "L3"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_wrong_uncovered_list(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P4"], "uncovered": ["L1"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_duplicate_in_uncovered(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P4"], "uncovered": ["L1", "L1", "L2", "L3"], "status": "PARTIAL"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_wrong_status(example_legs_by_id, example_proposals):
+    plan = {"snapshot": "base", "selected": ["P4"], "uncovered": ["L1", "L2", "L3"], "status": "COMPLETE"}
+    assert validate_plan(plan, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_validator_rejects_missing_keys(example_legs_by_id, example_proposals):
+    assert validate_plan({"snapshot": "base"}, "base", example_legs_by_id, example_proposals) != []
