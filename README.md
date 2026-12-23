@@ -55,6 +55,7 @@ python -m pytest
 | `planner/cli.py` | reads the JSON, replays updates, validates and prints each plan |
 | `tests/test_planner.py` | boundary, selection, replanning and validator tests |
 | `examples/example_input.json` | the example from the assignment |
+| `examples/my_example.json` | my own example where one delay changes the chosen duties |
 | `DECISIONS.md` | written answers on the design |
 
 ## Rules implemented
