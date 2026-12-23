@@ -3,6 +3,8 @@ from planner.search import find_legal_duties, choose_best_duties
 import pytest
 from dataclasses import replace
 from planner.validator import validate_plan
+import json
+from planner.cli import plan_all_snapshots
 
 def test_gap_of_exactly_15_is_legal():
     first = Leg("A", "X", "Y", 0, 20)
@@ -204,3 +206,46 @@ def test_validator_rejects_wrong_status(example_legs_by_id, example_proposals):
 
 def test_validator_rejects_missing_keys(example_legs_by_id, example_proposals):
     assert validate_plan({"snapshot": "base"}, "base", example_legs_by_id, example_proposals) != []
+
+
+def test_example_file_matches_expected_output():
+    with open("examples/example_input.json") as input_file:
+        result = plan_all_snapshots(json.load(input_file))
+
+    base_plan, delayed_plan = result["plans"]
+    assert base_plan["snapshot"] == "base"
+    assert set(base_plan["selected"]) == {"P1", "P4"}
+    assert base_plan["uncovered"] == []
+    assert base_plan["status"] == "COMPLETE"
+
+    assert delayed_plan["snapshot"] == "delay-L3"
+    assert set(delayed_plan["selected"]) in ({"P2", "P4"}, {"P3", "P4"})
+    assert len(delayed_plan["uncovered"]) == 1
+    assert delayed_plan["status"] == "PARTIAL"
+
+
+def test_updates_accumulate_and_can_restore_a_duty():
+    input_data = {
+        "legs": [
+            {"id": "L1", "origin": "A", "destination": "B", "depart": 0, "arrive": 20},
+            {"id": "L2", "origin": "B", "destination": "C", "depart": 35, "arrive": 55},
+            {"id": "L3", "origin": "C", "destination": "D", "depart": 70, "arrive": 90},
+        ],
+        "proposals": {"P1": ["L1", "L2", "L3"], "P2": ["L1", "L2"]},
+        "updates": [
+            {"name": "delay", "leg": "L3", "depart": 70, "arrive": 95},
+            {"name": "recover", "leg": "L3", "depart": 70, "arrive": 90},
+        ],
+    }
+    plans = plan_all_snapshots(input_data)["plans"]
+    assert [plan["snapshot"] for plan in plans] == ["base", "delay", "recover"]
+    assert plans[0]["selected"] == ["P1"]
+    assert plans[1]["selected"] == ["P2"]
+    assert plans[2]["selected"] == ["P1"]
+
+
+def test_empty_timetable_is_complete():
+    result = plan_all_snapshots({"legs": [], "proposals": {}, "updates": []})
+    assert result["plans"] == [
+        {"snapshot": "base", "selected": [], "uncovered": [], "status": "COMPLETE"}
+    ]
